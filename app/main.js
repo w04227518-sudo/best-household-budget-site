@@ -1,157 +1,175 @@
-// HomeLedger app: routing, state and every control's behaviour.
-// One job: wire the pages together. Data lives in data.js, pages in views.js.
+// HomeLedger — wiring: routes, month switching, and every control.
+// One render from state; every change saves state and renders again.
 
-import { loadState, saveState, resetState, monthLabel, shiftMonth } from './data.js';
-import { viewDashboard, viewTransactions, viewBudgets, viewBills } from './views.js';
+import {
+  CURRENT_MONTH, loadState, saveState, resetState, nextTxnId,
+  monthLabel, shiftMonth, money,
+} from './data.js';
+import {
+  dashboardView, transactionsView, budgetsView, billsView,
+} from './views.js';
 
-let state = loadState();
-let filters = { category: '', kind: '', q: '' };
-let editingId = null;
+const state = loadState();
+const filters = { cat: 'all', kind: 'all', q: '', editing: null };
 
-const $ = (sel) => document.querySelector(sel);
-const viewEl = $('#view');
+const viewEl = document.getElementById('view');
+const monthEl = document.getElementById('month-label');
+const navEl = document.getElementById('main-nav');
 
-function render() {
-  const hash = location.hash || '#/';
-  const [path] = hash.split('?');
-  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === path));
-  if (path === '#/transactions') {
-    const editing = state.txns.find((x) => x.id === editingId) || null;
-    viewEl.innerHTML = viewTransactions(state, filters, editing);
-  } else if (path === '#/budgets') {
-    viewEl.innerHTML = viewBudgets(state);
-  } else if (path === '#/bills') {
-    viewEl.innerHTML = viewBills(state);
-  } else {
-    viewEl.innerHTML = viewDashboard(state);
-  }
-  $('#month-label').textContent = monthLabel(state.month);
-  window.scrollTo(0, 0);
+const ROUTES = {
+  '/dashboard': { view: dashboardView, label: 'Dashboard' },
+  '/transactions': { view: transactionsView, label: 'Transactions' },
+  '/budgets': { view: budgetsView, label: 'Budgets' },
+  '/bills': { view: billsView, label: 'Bills & Goals' },
+};
+
+function route() {
+  const hash = location.hash.replace(/^#/, '') || '/dashboard';
+  return ROUTES[hash] ? hash : '/dashboard';
 }
 
-function rerender() {
+function render() {
+  const hash = route();
+  monthEl.textContent = monthLabel(state.month);
+  navEl.querySelectorAll('a').forEach((a) => {
+    a.classList.toggle('active', a.getAttribute('href') === '#' + hash);
+  });
+  const page = ROUTES[hash];
+  viewEl.innerHTML =
+    hash === '/transactions'
+      ? page.view(state, filters)
+      : page.view(state);
+  document.title = 'HomeLedger — ' + page.label;
+}
+
+// --- Month switching ---
+
+function setMonth(key) {
+  state.month = key;
   saveState(state);
   render();
 }
 
-// ---- month navigation: the middle button jumps back to the sample month ----
-$('#month-prev').addEventListener('click', () => { state.month = shiftMonth(state.month, -1); editingId = null; rerender(); });
-$('#month-next').addEventListener('click', () => { state.month = shiftMonth(state.month, 1); editingId = null; rerender(); });
-$('#month-today').addEventListener('click', () => { state.month = '2026-11'; editingId = null; rerender(); });
+// --- Transactions ---
 
-// ---- reset to the sample household ----
-$('#reset-data').addEventListener('click', () => {
-  if (window.confirm('Reset everything back to the sample Rivera household data? Your changes will be lost.')) {
-    state = resetState();
-    filters = { category: '', kind: '', q: '' };
-    editingId = null;
-    rerender();
-  }
-});
-
-// ---- every button inside the view, handled by delegation ----
-viewEl.addEventListener('click', (ev) => {
-  const btn = ev.target.closest('[data-action]');
-  if (!btn) return;
-  const action = btn.dataset.action;
-  const id = Number(btn.dataset.id);
-
-  if (action === 'edit-txn') {
-    editingId = id;
-    render();
-    document.querySelector('#txn-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } else if (action === 'cancel-edit') {
-    editingId = null;
-    render();
-  } else if (action === 'delete-txn') {
-    const x = state.txns.find((t) => t.id === id);
-    if (x && window.confirm(`Delete “${x.desc}”?`)) {
-      state.txns = state.txns.filter((t) => t.id !== id);
-      rerender();
-    }
-  } else if (action === 'toggle-bill') {
-    const paid = new Set(state.paidBills[state.month] || []);
-    const billId = btn.dataset.id;
-    if (paid.has(billId)) paid.delete(billId); else paid.add(billId);
-    state.paidBills[state.month] = [...paid];
-    rerender();
-  } else if (action === 'goal-add') {
-    const g = state.goals.find((g) => g.id === btn.dataset.id);
-    if (g) {
-      g.saved += Number(btn.dataset.amount);
-      rerender();
-    }
-  } else if (action === 'goal-add-custom') {
-    const input = document.querySelector(`[data-goal-input="${btn.dataset.id}"]`);
-    const amt = input ? Number(input.value) : 0;
-    const g = state.goals.find((g) => g.id === btn.dataset.id);
-    if (g && amt > 0) {
-      g.saved += amt;
-      rerender();
-    } else if (input) {
-      input.focus();
-    }
-  }
-});
-
-// ---- the add/edit transaction form ----
-viewEl.addEventListener('submit', (ev) => {
-  if (ev.target.id !== 'txn-form') return;
-  ev.preventDefault();
-  const fd = new FormData(ev.target);
-  const amount = Math.round(Number(fd.get('amount')) * 100) / 100;
-  const desc = String(fd.get('desc')).trim();
-  if (!amount || amount <= 0 || !desc) return;
-  const rec = {
-    date: String(fd.get('date')),
-    desc,
-    category: String(fd.get('category')),
-    kind: String(fd.get('kind')),
-    amount,
-    note: String(fd.get('note') || '').trim(),
+function readTxnForm(form) {
+  const data = new FormData(form);
+  const amount = Number(data.get('amount'));
+  const date = String(data.get('date') || '');
+  const desc = String(data.get('desc') || '').trim();
+  if (!date || !desc || !(amount > 0)) return null;
+  return {
+    date,
+    desc: desc.slice(0, 80),
+    cat: String(data.get('cat') || 'misc'),
+    kind: data.get('kind') === 'income' ? 'income' : 'expense',
+    amount: Math.round(amount * 100) / 100,
   };
-  const editId = Number(ev.target.dataset.editId);
-  if (editId) {
-    const x = state.txns.find((t) => t.id === editId);
-    if (x) Object.assign(x, rec);
-    editingId = null;
-  } else {
-    rec.id = Math.max(0, ...state.txns.map((t) => t.id)) + 1;
-    state.txns.push(rec);
-    // Adding a transaction dated in another month takes you to that month.
-    if (!rec.date.startsWith(state.month)) state.month = rec.date.slice(0, 7);
+}
+
+// --- Events (delegated, so re-renders never drop a handler) ---
+
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-action]');
+  if (!el) return;
+  const action = el.dataset.action;
+  if (action === 'prev-month') setMonth(shiftMonth(state.month, -1));
+  if (action === 'next-month') setMonth(shiftMonth(state.month, 1));
+  if (action === 'this-month') setMonth(CURRENT_MONTH);
+  if (action === 'reset-data') {
+    const fresh = resetState();
+    Object.assign(state, fresh);
+    filters.editing = null;
+    render();
   }
-  rerender();
+  if (action === 'edit-txn') {
+    filters.editing = Number(el.dataset.id);
+    render();
+  }
+  if (action === 'cancel-edit') {
+    filters.editing = null;
+    render();
+  }
+  if (action === 'delete-txn') {
+    const id = Number(el.dataset.id);
+    state.txns = state.txns.filter((t) => t.id !== id);
+    saveState(state);
+    render();
+  }
+  if (action === 'add-funds') {
+    const goal = state.goals.find((g) => g.id === el.dataset.id);
+    if (goal) {
+      goal.saved = Math.round((goal.saved + Number(el.dataset.amount)) * 100) / 100;
+      saveState(state);
+      render();
+    }
+  }
 });
 
-// ---- filters and budget targets, handled by delegation ----
-viewEl.addEventListener('change', (ev) => {
+document.addEventListener('change', (ev) => {
   const el = ev.target;
-  if (el.id === 'f-category') {
-    filters.category = el.value;
+  if (el.id === 'filter-cat') {
+    filters.cat = el.value;
     render();
-  } else if (el.id === 'f-kind') {
+  }
+  if (el.id === 'filter-kind') {
     filters.kind = el.value;
     render();
-  } else if (el.dataset.action === 'budget-target') {
-    state.budgets[el.dataset.cat] = Math.max(0, Math.round(Number(el.value) || 0));
+  }
+  if (el.id === 'filter-q') {
+    filters.q = el.value;
+    render();
+  }
+  if (el.dataset.action === 'edit-target') {
+    const value = Number(el.value);
+    if (value >= 0 && Number.isFinite(value)) {
+      state.targets[el.dataset.cat] = Math.round(value);
+      saveState(state);
+      render();
+    }
+  }
+  if (el.dataset.action === 'toggle-bill') {
+    const list = new Set(state.paid[state.month] || []);
+    if (el.checked) list.add(el.dataset.id);
+    else list.delete(el.dataset.id);
+    state.paid[state.month] = [...list];
+    saveState(state);
+    render();
+  }
+  if (el.dataset.action === 'custom-funds') {
+    const value = Number(el.value);
+    const goal = state.goals.find((g) => g.id === el.dataset.id);
+    if (goal && value > 0 && Number.isFinite(value)) {
+      goal.saved = Math.round((goal.saved + value) * 100) / 100;
+      saveState(state);
+    }
+    render();
+  }
+});
+
+document.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  const fields = readTxnForm(form);
+  if (!fields) return;
+  if (form.id === 'add-form') {
+    state.txns.push({ id: nextTxnId(state), ...fields, note: '' });
+    saveState(state);
+    render();
+  }
+  if (form.id === 'edit-form') {
+    const id = Number(form.dataset.id);
+    const txn = state.txns.find((t) => t.id === id);
+    if (txn) Object.assign(txn, fields);
+    filters.editing = null;
     saveState(state);
     render();
   }
 });
 
-// The search box re-renders on every keystroke; keep the caret where it was.
-viewEl.addEventListener('input', (ev) => {
-  if (ev.target.id !== 'f-q') return;
-  filters.q = ev.target.value;
-  const pos = ev.target.selectionStart;
-  render();
-  const back = document.querySelector('#f-q');
-  if (back) {
-    back.focus();
-    back.setSelectionRange(pos, pos);
-  }
-});
+window.addEventListener('hashchange', render);
 
-window.addEventListener('hashchange', () => { editingId = null; render(); });
 render();
+
+// A small handle for automated checks; the page itself never uses it.
+window.__homeledger = { state, money };

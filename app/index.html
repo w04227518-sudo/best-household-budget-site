@@ -3,33 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HomeLedger — Household Budget Planner</title>
-<meta name="description" content="HomeLedger: a household budget planner. See income, spending and savings at a glance, track every transaction, set budgets, and never miss a bill.">
-<link rel="stylesheet" href="./style.css">
+<title>HomeLedger — the Rivera household budget</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
-  <div class="top-inner">
-    <a class="brand" href="#/">◆ HomeLedger</a>
-    <div class="month-nav" aria-label="Month">
-      <button id="month-prev" type="button" aria-label="Previous month">‹</button>
-      <button id="month-today" type="button" class="month-label"><span id="month-label">November 2026</span></button>
-      <button id="month-next" type="button" aria-label="Next month">›</button>
+<header class="masthead">
+  <div class="masthead-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">H</span>
+      <div>
+        <strong class="brand-name">HomeLedger</strong>
+        <span class="brand-sub">The Rivera household · Maya, Tom, Leo &amp; Nina</span>
+      </div>
     </div>
-    <span class="household">The Rivera household</span>
+    <div class="month-switch" role="group" aria-label="Choose a month">
+      <button type="button" data-action="prev-month" aria-label="Previous month">&lsaquo;</button>
+      <strong id="month-label">November 2026</strong>
+      <button type="button" data-action="next-month" aria-label="Next month">&rsaquo;</button>
+      <button type="button" class="this-month" data-action="this-month">This month</button>
+    </div>
   </div>
-  <nav class="nav" aria-label="Sections">
-    <a href="#/">Dashboard</a>
+  <nav id="main-nav" aria-label="Sections">
+    <a href="#/dashboard">Dashboard</a>
     <a href="#/transactions">Transactions</a>
     <a href="#/budgets">Budgets</a>
     <a href="#/bills">Bills &amp; Goals</a>
   </nav>
 </header>
-<main id="view" aria-live="polite"></main>
-<footer class="foot">
-  <p>HomeLedger keeps the Rivera household budget. All data stays in this browser (local storage) — nothing is sent anywhere.</p>
-  <p><button id="reset-data" type="button">Reset to sample data</button></p>
+
+<main id="view" class="page"></main>
+
+<footer class="colophon">
+  <p>HomeLedger keeps one household's money honest: every figure on this
+  site comes from the Rivera family's own records, saved in this browser.</p>
+  <p><button type="button" data-action="reset-data">Reset to sample data</button>
+  <span class="fineprint">Sample data for November 2026 · amounts in US dollars</span></p>
 </footer>
-<script type="module" src="./main.js"></script>
+
+<script type="module" src="main.js"></script>
 </body>
 </html>
