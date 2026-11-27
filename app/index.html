@@ -1,45 +1,44 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HomeLedger — the Rivera household budget</title>
+<title>HomeLedger — The Rivera household budget</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="masthead">
-  <div class="masthead-inner">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">H</span>
-      <div>
-        <strong class="brand-name">HomeLedger</strong>
-        <span class="brand-sub">The Rivera household · Maya, Tom, Leo &amp; Nina</span>
-      </div>
-    </div>
-    <div class="month-switch" role="group" aria-label="Choose a month">
-      <button type="button" data-action="prev-month" aria-label="Previous month">&lsaquo;</button>
-      <strong id="month-label">November 2026</strong>
-      <button type="button" data-action="next-month" aria-label="Next month">&rsaquo;</button>
-      <button type="button" class="this-month" data-action="this-month">This month</button>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#/dashboard">
+      <span class="logo" aria-hidden="true">H</span>
+      <span class="brand-text">
+        <strong>HomeLedger</strong>
+        <small>The Rivera household · Maya, Tom, Leo &amp; Nina</small>
+      </span>
+    </a>
+    <div class="month-nav" aria-label="Choose month">
+      <button id="month-prev" type="button" aria-label="Previous month">‹</button>
+      <span id="month-label" class="month-label">November 2026</span>
+      <button id="month-next" type="button" aria-label="Next month">›</button>
+      <button id="month-now" type="button" class="btn-ghost">This month</button>
     </div>
   </div>
-  <nav id="main-nav" aria-label="Sections">
-    <a href="#/dashboard">Dashboard</a>
-    <a href="#/transactions">Transactions</a>
-    <a href="#/budgets">Budgets</a>
-    <a href="#/bills">Bills &amp; Goals</a>
+  <nav class="tabs wrap" aria-label="Pages">
+    <a href="#/dashboard" data-route="dashboard">Dashboard</a>
+    <a href="#/transactions" data-route="transactions">Transactions</a>
+    <a href="#/budgets" data-route="budgets">Budgets</a>
+    <a href="#/bills" data-route="bills">Bills &amp; Goals</a>
+    <a href="#/reports" data-route="reports">Reports</a>
+    <a href="#/planner" data-route="planner">Planner</a>
   </nav>
 </header>
-
-<main id="view" class="page"></main>
-
-<footer class="colophon">
-  <p>HomeLedger keeps one household's money honest: every figure on this
-  site comes from the Rivera family's own records, saved in this browser.</p>
-  <p><button type="button" data-action="reset-data">Reset to sample data</button>
-  <span class="fineprint">Sample data for November 2026 · amounts in US dollars</span></p>
+<main id="view" class="wrap"></main>
+<footer class="wrap page-foot">
+  <p>HomeLedger keeps the Rivera household's money honest — every figure is
+  computed from the transactions on this site, and everything is stored in
+  your browser only.</p>
+  <button id="reset-data" type="button" class="btn-ghost">Reset to sample data</button>
 </footer>
-
 <script type="module" src="main.js"></script>
 </body>
 </html>
