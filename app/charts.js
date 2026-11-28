@@ -1,60 +1,73 @@
-// Hand-drawn SVG charts. No chart library: both charts are plain SVG built
-// from the numbers passed in, so the site stays dependency-free.
+// Hand-drawn SVG charts: a spending donut and an income-vs-spending bar chart.
+// No chart library, no network — plain SVG strings built from numbers.
 
-function polar(cx, cy, r, deg) {
-  const rad = (deg - 90) * Math.PI / 180;
-  return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+function svgEl(tag, attrs, inner = '') {
+  const a = Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' ');
+  return `<${tag} ${a}>${inner}</${tag}>`;
 }
 
-function arcPath(cx, cy, rInner, rOuter, a0, a1) {
-  const [x0, y0] = polar(cx, cy, rOuter, a0);
-  const [x1, y1] = polar(cx, cy, rOuter, a1);
-  const [x2, y2] = polar(cx, cy, rInner, a1);
-  const [x3, y3] = polar(cx, cy, rInner, a0);
-  const large = a1 - a0 > 180 ? 1 : 0;
-  return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${rOuter} ${rOuter} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} A ${rInner} ${rInner} 0 ${large} 0 ${x3.toFixed(1)} ${y3.toFixed(1)} Z`;
-}
-
-// Donut of spending by category. slices: [{name, color, value}].
-// Returns an SVG string with the total in the middle.
-export function donutSVG(slices, total, money) {
-  const W = 200, H = 200, cx = 100, cy = 100, rO = 88, rI = 56;
-  let parts = '';
-  let angle = 0;
-  for (const s of slices) {
-    if (s.value <= 0) continue;
-    const span = (s.value / total) * 360;
-    // Leave a hairline gap between slices.
-    const a0 = angle + 0.6, a1 = angle + span - 0.6;
-    if (span > 1.2) parts += `<path d="${arcPath(cx, cy, rI, rO, a0, a1)}" fill="${s.color}"><title>${s.name} ${money(s.value)}</title></path>`;
-    angle += span;
+// Donut: one ring segment per category with spending above zero.
+// segments: [{ name, color, amount }]. Returns an SVG string.
+export function donutChart(segments, total, size = 230) {
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size / 2 - 14;
+  const inner = r - 30;
+  const circ = 2 * Math.PI * r;
+  let offset = 0;
+  let rings = '';
+  for (const s of segments) {
+    if (s.amount <= 0 || total <= 0) continue;
+    const frac = s.amount / total;
+    const len = frac * circ;
+    rings += svgEl('circle', {
+      cx, cy, r,
+      fill: 'none',
+      stroke: s.color,
+      'stroke-width': 30,
+      'stroke-dasharray': `${Math.max(len - 2, 0.5)} ${circ - Math.max(len - 2, 0.5)}`,
+      'stroke-dashoffset': -offset,
+      transform: `rotate(-90 ${cx} ${cy})`,
+    });
+    offset += len;
   }
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Spending by category donut chart" width="200" height="200">${parts}<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="19" font-weight="700" fill="#1d2b23">${money(total)}</text><text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="11" fill="#5c6b60">spent</text></svg>`;
+  const hole = `<circle cx="${cx}" cy="${cy}" r="${inner}" fill="#fffdf6"/>`;
+  const label = `<text x="${cx}" y="${cy - 4}" text-anchor="middle" class="donut-total">${money(total)}</text>`
+    + `<text x="${cx}" y="${cy + 18}" text-anchor="middle" class="donut-sub">spent</text>`;
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="Spending by category">${hole}${rings}${label}</svg>`;
 }
 
-// Grouped bars: income (green) vs spending (coral) for each month in rows.
-// rows: [{label, income, spent}]. Returns an SVG string.
-export function historyBarsSVG(rows, money) {
-  const W = 640, H = 240, padL = 44, padB = 30, padT = 22, padR = 8;
-  const maxV = 7000;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  const y = (v) => padT + plotH - (v / maxV) * plotH;
-  let g = '';
-  // Gridlines and y labels.
-  for (const v of [0, 2000, 4000, 6000]) {
-    g += `<line x1="${padL}" y1="${y(v)}" x2="${W - padR}" y2="${y(v)}" stroke="#e3dcc9" stroke-width="1"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#5c6b60">$${v / 1000}k</text>`;
+function money(n) {
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// Paired bar chart: income vs spending for each month.
+// months: [{ label, income, spent }]. Returns an SVG string.
+export function historyBars(months, width = 640, height = 260) {
+  const padL = 44, padB = 28, padT = 26;
+  const plotW = width - padL - 8;
+  const plotH = height - padT - padB;
+  const maxV = Math.max(...months.flatMap((m) => [m.income, m.spent])) * 1.08;
+  const groupW = plotW / months.length;
+  const barW = Math.min(30, groupW * 0.28);
+  let out = '';
+  // Gridlines at 0, 2k, 4k, 6k.
+  for (let v = 0; v <= 6000; v += 2000) {
+    const y = padT + plotH - (v / maxV) * plotH;
+    out += `<line x1="${padL}" y1="${y}" x2="${width - 8}" y2="${y}" class="gridline"/>`;
+    out += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" class="axis-label">$${Math.round(v / 1000)}k</text>`;
   }
-  const slot = plotW / rows.length;
-  const bw = 26;
-  rows.forEach((r, i) => {
-    const cx = padL + slot * i + slot / 2;
-    const ih = y(0) - y(r.income);
-    const sh = y(0) - y(r.spent);
-    g += `<rect x="${(cx - bw - 3).toFixed(1)}" y="${y(r.income).toFixed(1)}" width="${bw}" height="${ih.toFixed(1)}" fill="#20503c" rx="2"><title>${r.label} income ${money(r.income)}</title></rect>`;
-    g += `<rect x="${(cx + 3).toFixed(1)}" y="${y(r.spent).toFixed(1)}" width="${bw}" height="${sh.toFixed(1)}" fill="#d95f43" rx="2"><title>${r.label} spent ${money(r.spent)}</title></rect>`;
-    g += `<text x="${cx.toFixed(1)}" y="${(y(r.income) - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#1d2b23">${money(r.income)}</text>`;
-    g += `<text x="${cx.toFixed(1)}" y="${(H - padB + 18).toFixed(1)}" text-anchor="middle" font-size="12" fill="#1d2b23">${r.label}</text>`;
+  months.forEach((m, i) => {
+    const gx = padL + i * groupW + groupW / 2;
+    const ih = (m.income / maxV) * plotH;
+    const sh = (m.spent / maxV) * plotH;
+    out += `<rect x="${gx - barW - 3}" y="${padT + plotH - ih}" width="${barW}" height="${ih}" fill="#20503c" rx="3"/>`;
+    out += `<rect x="${gx + 3}" y="${padT + plotH - sh}" width="${barW}" height="${sh}" fill="#d95f43" rx="3"/>`;
+    out += `<text x="${gx - barW / 2 - 3}" y="${padT + plotH - ih - 6}" text-anchor="middle" class="bar-label">${money(m.income)}</text>`;
+    out += `<text x="${gx + barW / 2 + 3}" y="${padT + plotH - sh - 6}" text-anchor="middle" class="bar-label">${money(m.spent)}</text>`;
+    out += `<text x="${gx}" y="${height - 8}" text-anchor="middle" class="axis-label">${m.label}</text>`;
   });
-  g += `<rect x="${W - 150}" y="6" width="12" height="12" fill="#20503c"/><text x="${W - 134}" y="16" font-size="12" fill="#1d2b23">Income</text><rect x="${W - 82}" y="6" width="12" height="12" fill="#d95f43"/><text x="${W - 66}" y="16" font-size="12" fill="#1d2b23">Spending</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Income versus spending bar chart, June to November" width="100%" style="max-width:640px;display:block">${g}</svg>`;
+  out += `<g class="legend"><rect x="${width - 150}" y="6" width="12" height="12" fill="#20503c"/><text x="${width - 134}" y="16">Income</text>`
+    + `<rect x="${width - 78}" y="6" width="12" height="12" fill="#d95f43"/><text x="${width - 62}" y="16">Spending</text></g>`;
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Income versus spending by month">${out}</svg>`;
 }

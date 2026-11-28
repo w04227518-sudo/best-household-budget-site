@@ -1,39 +1,43 @@
-// HomeLedger data: the Rivera household's sample figures.
-// Every number on the site is computed from these tables at run time;
-// nothing on a page is a hard-coded total.
+// HomeLedger sample data: one household, the Riveras.
+// Every figure on the site is computed from these rows at run time.
 
 export const CATEGORIES = [
-  { name: 'Housing', color: '#20503c' },
-  { name: 'Groceries', color: '#7ba05b' },
-  { name: 'Utilities', color: '#3e7ca6' },
-  { name: 'Transport', color: '#e9a13b' },
-  { name: 'Dining out', color: '#d95f43' },
-  { name: 'Kids', color: '#8a6fc0' },
-  { name: 'Health', color: '#4aa88a' },
-  { name: 'Subscriptions', color: '#8a8f98' },
-  { name: 'Entertainment', color: '#c98bb9' },
-  { name: 'Clothing', color: '#b08954' },
-  { name: 'Home', color: '#6b7c5e' },
-  { name: 'Everything else', color: '#a3a380' },
+  { id: 'housing', name: 'Housing', color: '#20503c' },
+  { id: 'groceries', name: 'Groceries', color: '#7ba05b' },
+  { id: 'utilities', name: 'Utilities', color: '#3e7ca6' },
+  { id: 'transport', name: 'Transport', color: '#e9a13b' },
+  { id: 'dining', name: 'Dining out', color: '#d95f43' },
+  { id: 'kids', name: 'Kids', color: '#8a6fc0' },
+  { id: 'health', name: 'Health', color: '#4aa88a' },
+  { id: 'subscriptions', name: 'Subscriptions', color: '#8a8f98' },
+  { id: 'entertainment', name: 'Entertainment', color: '#c98bb9' },
+  { id: 'clothing', name: 'Clothing', color: '#b08954' },
+  { id: 'home', name: 'Home', color: '#6b7c5e' },
+  { id: 'everything', name: 'Everything else', color: '#a3a380' },
 ];
 
-export const TARGETS = {
-  'Housing': 1850,
-  'Groceries': 700,
-  'Utilities': 330,
-  'Transport': 360,
-  'Dining out': 180,
-  'Kids': 300,
-  'Health': 150,
-  'Subscriptions': 30,
-  'Entertainment': 75,
-  'Clothing': 100,
-  'Home': 120,
-  'Everything else': 50,
+export const categoryById = (id) => CATEGORIES.find((c) => c.id === id);
+export const categoryByName = (name) => CATEGORIES.find((c) => c.name === name);
+
+// Monthly budget targets, same every month. Total $4,245.
+export const BUDGET_TARGETS = {
+  housing: 1850,
+  groceries: 700,
+  utilities: 330,
+  transport: 360,
+  dining: 180,
+  kids: 300,
+  health: 150,
+  subscriptions: 30,
+  entertainment: 75,
+  clothing: 100,
+  home: 120,
+  everything: 50,
 };
 
-// [date, description, category, kind, amount, note?]
-const NOV = [
+// Each row: [date, description, category name, kind, amount, note?]
+export const SAMPLE_TRANSACTIONS = [
+  // November 2026 — 41 rows
   ['2026-11-01', 'Salary — Maya Rivera, teacher', 'Everything else', 'income', 3900, 'Monthly pay'],
   ['2026-11-01', 'Salary — Tom Rivera, electrician', 'Everything else', 'income', 1225, 'Biweekly pay'],
   ['2026-11-01', 'Rent — Maple Street apartment', 'Housing', 'expense', 1850, 'Due the 1st'],
@@ -75,9 +79,7 @@ const NOV = [
   ['2026-11-24', "Dinner at Rosa's", 'Dining out', 'expense', 64.80],
   ['2026-11-25', 'Bakery — Thanksgiving pies', 'Groceries', 'expense', 18.60],
   ['2026-11-25', 'Gift for Aunt Rosa', 'Everything else', 'expense', 35.00],
-];
-
-const OCT = [
+  // October 2026 — 34 rows
   ['2026-10-01', 'Salary — Maya Rivera, teacher', 'Everything else', 'income', 3900, 'Monthly pay'],
   ['2026-10-01', 'Salary — Tom Rivera, electrician', 'Everything else', 'income', 1225, 'Biweekly pay'],
   ['2026-10-01', 'Rent — Maple Street apartment', 'Housing', 'expense', 1850, 'Due the 1st'],
@@ -114,75 +116,44 @@ const OCT = [
   ['2026-10-31', 'Pumpkin patch & hayride', 'Entertainment', 'expense', 24.00],
 ];
 
-export function seedTransactions() {
-  const rows = [];
-  for (const [date, desc, cat, kind, amt, note] of [...OCT, ...NOV]) {
-    rows.push({ id: rows.length + 1, date, desc, cat, kind, amt, note: note || '' });
-  }
-  return rows;
-}
-
-// [name, amount, due day, category, method]
-const BILL_ROWS = [
-  ['Rent — Maple Street apartment', 1850, 1, 'Housing', 'Bank transfer'],
-  ['StreamFlix', 15.99, 2, 'Subscriptions', 'Card'],
-  ['MusicPlus', 10.99, 2, 'Subscriptions', 'Card'],
-  ['Electric — City Power', 128.40, 3, 'Utilities', 'Autopay'],
-  ['Internet — NorthLink', 65, 5, 'Utilities', 'Autopay'],
-  ['Water — City Water', 46.20, 8, 'Utilities', 'Autopay'],
-  ['Cloud storage', 2.99, 10, 'Subscriptions', 'Card'],
-  ['Phone — Tello Mobile', 85, 12, 'Utilities', 'Autopay'],
-  ['Gym membership', 45, 15, 'Health', 'Card'],
-  ['Car insurance — monthly', 132, 20, 'Transport', 'Autopay'],
+// Recurring bills. Each has a paid toggle stored per month.
+export const BILLS = [
+  { id: 'rent', name: 'Rent — Maple Street apartment', amount: 1850, day: 1, cat: 'housing', method: 'Bank transfer' },
+  { id: 'streamflix', name: 'StreamFlix', amount: 15.99, day: 2, cat: 'subscriptions', method: 'Card' },
+  { id: 'musicplus', name: 'MusicPlus', amount: 10.99, day: 2, cat: 'subscriptions', method: 'Card' },
+  { id: 'electric', name: 'Electric — City Power', amount: 128.40, day: 3, cat: 'utilities', method: 'Autopay' },
+  { id: 'internet', name: 'Internet — NorthLink', amount: 65, day: 5, cat: 'utilities', method: 'Autopay' },
+  { id: 'water', name: 'Water — City Water', amount: 46.20, day: 8, cat: 'utilities', method: 'Autopay' },
+  { id: 'cloud', name: 'Cloud storage', amount: 2.99, day: 10, cat: 'subscriptions', method: 'Card' },
+  { id: 'phone', name: 'Phone — Tello Mobile', amount: 85, day: 12, cat: 'utilities', method: 'Autopay' },
+  { id: 'gym', name: 'Gym membership', amount: 45, day: 15, cat: 'health', method: 'Card' },
+  { id: 'carinsurance', name: 'Car insurance — monthly', amount: 132, day: 20, cat: 'transport', method: 'Autopay' },
 ];
 
-export function seedBills() {
-  return BILL_ROWS.map(([name, amt, day, cat, method], i) => ({
-    id: i + 1, name, amt, day, cat, method,
-  }));
-}
-
-export function seedGoals() {
-  return [
-    { id: 1, name: 'Emergency fund', saved: 6400, target: 10000, note: 'Six months of essentials' },
-    { id: 2, name: 'Family vacation — Oregon coast', saved: 1150, target: 2400, note: 'Next summer, one week' },
-    { id: 3, name: 'New car fund', saved: 2300, target: 8000, note: 'Replace the 2012 sedan' },
-  ];
-}
-
-// Monthly summary figures, June–November 2026. October and November are the
-// exact totals of the transaction tables above; June–September are sample
-// summaries for the same household.
-export const HISTORY = [
-  { key: '2026-06', label: 'Jun', income: 6670, spent: 4180 },
-  { key: '2026-07', label: 'Jul', income: 6670, spent: 4310 },
-  { key: '2026-08', label: 'Aug', income: 6670, spent: 4050 },
-  { key: '2026-09', label: 'Sep', income: 6670, spent: 4390 },
-  { key: '2026-10', label: 'Oct', income: 6610, spent: 3803.82 },
-  { key: '2026-11', label: 'Nov', income: 6670, spent: 4224.22 },
+// Savings goals.
+export const GOALS = [
+  { id: 'emergency', name: 'Emergency fund', saved: 6400, target: 10000, note: 'Six months of essentials' },
+  { id: 'vacation', name: 'Family vacation — Oregon coast', saved: 1150, target: 2400, note: 'Next summer, one week' },
+  { id: 'car', name: 'New car fund', saved: 2300, target: 8000, note: 'Replace the 2012 sedan' },
 ];
 
-// 50/30/20 split: which spending categories count as needs, which as wants.
-export const NEEDS_CATS = ['Housing', 'Groceries', 'Utilities', 'Transport', 'Health', 'Kids', 'Home'];
-export const WANTS_CATS = ['Dining out', 'Entertainment', 'Subscriptions', 'Clothing', 'Everything else'];
-
-export const MONTHS = [
-  { key: '2026-10', label: 'October 2026' },
-  { key: '2026-11', label: 'November 2026' },
-  { key: '2026-12', label: 'December 2026' },
+// Six-month summary history. October and November come from the transaction
+// lists above; June–September are the same household's monthly summaries.
+export const HISTORY_SUMMARY = [
+  { month: '2026-06', income: 6670, spent: 4180 },
+  { month: '2026-07', income: 6670, spent: 4310 },
+  { month: '2026-08', income: 6670, spent: 4050 },
+  { month: '2026-09', income: 6670, spent: 4390 },
 ];
+
+// 50/30/20 split: which categories count as needs and which as wants.
+export const NEEDS_CATS = ['housing', 'groceries', 'utilities', 'transport', 'health', 'kids', 'home'];
+export const WANTS_CATS = ['dining', 'entertainment', 'subscriptions', 'clothing', 'everything'];
+
+export const MONTHS = ['2026-10', '2026-11', '2026-12'];
 export const CURRENT_MONTH = '2026-11';
 
-export function money(n) {
-  return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-export function monthLabel(key) {
-  const m = MONTHS.find((x) => x.key === key);
-  return m ? m.label : key;
-}
-
-export function nextMonthKey(key) {
-  const i = MONTHS.findIndex((x) => x.key === key);
-  return i >= 0 && i < MONTHS.length - 1 ? MONTHS[i + 1].key : null;
-}
+export const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
